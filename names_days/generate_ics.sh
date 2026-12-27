@@ -54,6 +54,9 @@ escape_text() {
   text="${text//\\/\\\\}"
   text="${text//;/\\;}"
   text="${text//,/\\,}"
+  text="${text//$'\r\n'/\\n}"
+  text="${text//$'\n'/\\n}"
+  text="${text//$'\r'/\\n}"
   printf '%s' "$text"
 }
 
@@ -67,7 +70,8 @@ escape_text() {
 
   while IFS= read -r -d '' month_name &&
     IFS= read -r -d '' date_key &&
-    IFS= read -r -d '' summary; do
+    IFS= read -r -d '' summary &&
+    IFS= read -r -d '' description; do
     case "$month_name" in
       januar) month=1 ;;
       februar) month=2 ;;
@@ -93,6 +97,7 @@ escape_text() {
     end="$(date -d "$year-$month-$day + 1 day" +%Y%m%d)"
 
     summary="$(escape_text "$summary")"
+    description="$(escape_text "$description")"
     write_line "BEGIN:VEVENT"
     write_line "UID:${date_key}@site-dev-badge"
     write_line "DTSTAMP:${stamp}"
@@ -100,6 +105,9 @@ escape_text() {
     write_line "DTEND;VALUE=DATE:${end}"
     write_line "RRULE:FREQ=YEARLY"
     write_line "SUMMARY:${summary}"
+    if [[ -n "$description" ]]; then
+      write_line "DESCRIPTION:${description}"
+    fi
     write_line "END:VEVENT"
   done < <(
     jq -j '
@@ -109,7 +117,7 @@ escape_text() {
       | .value
       | to_entries[]
       | .key as $date
-      | [$month, $date, (.value.h3 | join(" | "))][]
+      | [$month, $date, (.value.h3 | join(" | ")), ((.value.p // []) | join("\n\n"))][]
       | ., "\u0000"
     ' "$source_file"
   )
